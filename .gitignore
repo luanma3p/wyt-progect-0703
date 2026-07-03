@@ -8,6 +8,9 @@ dist/
 .vscode/
 .idea/
 
+# History (auto-generated)
+.history/
+
 # OS
 .DS_Store
 Thumbs.db

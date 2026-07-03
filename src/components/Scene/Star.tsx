@@ -8,6 +8,7 @@ export default function Star() {
   const meshRef = useRef<THREE.Mesh>(null);
   const groupRef = useRef<THREE.Group>(null);
   const rotationSpeed = useAppState((s) => s.rotationSpeed);
+  const mode = useAppState((s) => s.mode); // Bug6 fix: read global mode for visibility control
 
   useFrame((state) => {
     if (groupRef.current) {
@@ -20,8 +21,9 @@ export default function Star() {
     }
   });
 
+  // Bug6 fix: hide star in SCATTERED mode, show only in TREE_SHAPE
   return (
-    <group ref={groupRef} position={[0, STAR_POSITION_Y, 0]}>
+    <group ref={groupRef} position={[0, STAR_POSITION_Y, 0]} visible={mode === 'TREE_SHAPE'}>
       {/* Main star body — icosahedron looks like a faceted gem */}
       <mesh ref={meshRef}>
         <icosahedronGeometry args={[STAR_SIZE, 1]} />

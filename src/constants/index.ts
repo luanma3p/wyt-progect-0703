@@ -4,8 +4,11 @@ import * as THREE from 'three';
 export const COLOR_EMERALD = new THREE.Color('#006B3C');
 export const COLOR_GOLD = new THREE.Color('#D4AF37');
 export const COLOR_WARM_WHITE = new THREE.Color('#FFF8E7');
-export const COLOR_BG = '#0a0a0f';
-export const COLOR_FOG = '#0a0a0f';
+
+// Bug7 fix: background and fog infused with deep emerald tone (#006B3C)
+// instead of pure black (#0a0a0f), creating a luxurious dark-green ambiance.
+export const COLOR_BG = '#020d08';
+export const COLOR_FOG = '#021208';
 export const COLOR_AMBIENT = '#2a4a3a';
 
 // ── Particle System ──

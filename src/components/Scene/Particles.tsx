@@ -29,18 +29,15 @@ export default function Particles() {
   const progressRef = useRef(0);
   const targetModeRef = useRef<'SCATTERED' | 'TREE_SHAPE'>('SCATTERED');
 
-  // Pre-computed positions
-  const scatterPosRef = useRef<Float32Array | null>(null);
-  const treePosRef = useRef<Float32Array | null>(null);
-
   const particleCount = useMemo(
     () => (isMobileDevice() ? PARTICLE_COUNT_MOBILE : PARTICLE_COUNT_DESKTOP),
     [],
   );
 
-  // Subscribe to mode changes
+  // Subscribe to mode changes and global parameters
   const mode = useAppState((s) => s.mode);
   const particleSize = useAppState((s) => s.particleSize);
+  const rotationSpeed = useAppState((s) => s.rotationSpeed); // Bug2 fix: read global rotationSpeed
 
   // Update target when mode changes
   useEffect(() => {
@@ -66,9 +63,6 @@ export default function Particles() {
       sizeArr[i] = 0.6 + Math.random() * 1.4;
     }
 
-    scatterPosRef.current = scatter;
-    treePosRef.current = tree;
-
     return {
       scatterPositions: scatter,
       treePositions: tree,
@@ -91,7 +85,9 @@ export default function Particles() {
     return geo;
   }, [initialPositions, colors, sizes]);
 
-  // Create shader material
+  // Bug3 fix: create ShaderMaterial without particleSize dependency,
+  // update uniform directly instead of recreating material.
+  // This prevents GPU memory leaks from repeated material creation.
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
       uniforms: {
@@ -105,9 +101,17 @@ export default function Particles() {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-  }, [particleSize]);
+  }, []); // Bug3 fix: empty deps — material created once, never recreated on slider drag
 
-  // Update particle size uniform when it changes
+  // Bug3 fix: dispose ShaderMaterial on unmount to release GPU resources
+  useEffect(() => {
+    const mat = material;
+    return () => {
+      mat.dispose();
+    };
+  }, [material]);
+
+  // Update particle size uniform when it changes (instead of recreating material)
   useEffect(() => {
     if (materialRef.current) {
       materialRef.current.uniforms.uParticleSize.value = particleSize;
@@ -130,11 +134,15 @@ export default function Particles() {
   useFrame((state) => {
     if (!geometryRef.current || !materialRef.current) return;
 
+    // Bug1 fix: cache getDelta() result once — Clock.getDelta() resets
+    // the internal timestamp on each call, so the second call returns ~0.
+    const delta = state.clock.getDelta();
+
     const target = targetModeRef.current === 'TREE_SHAPE' ? 1 : 0;
     const current = progressRef.current;
 
-    // Smooth transition
-    const step = state.clock.getDelta() / TRANSITION_DURATION;
+    // Smooth transition using cached delta
+    const step = delta / TRANSITION_DURATION;
     const next = target > current
       ? Math.min(current + step, target)
       : Math.max(current - step, target);
@@ -154,10 +162,9 @@ export default function Particles() {
     // Update shader time uniform
     materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
 
-    // Gentle auto-rotation of the entire group
+    // Bug1 + Bug2 fix: use cached delta + global rotationSpeed from useAppState
     if (meshRef.current) {
-      const rotationSpeed = 0.15;
-      meshRef.current.rotation.y += state.clock.getDelta() * rotationSpeed;
+      meshRef.current.rotation.y += delta * rotationSpeed;
     }
   });
 
